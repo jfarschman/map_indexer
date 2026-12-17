@@ -30,6 +30,7 @@ FOUNDRY_DATA_DIR = Path("~/Library/Application Support/FoundryVTT/Data").expandu
 
 COMPENDIUM_SLUGS = {
     "Shadow Vault": "shadow-vault",
+    "Czepeku": "czepeku",
     "Milby's Maps Vol. 1": "milbys-vol-1",
     "Milby's Maps Vol. 2": "milbys-vol-2",
     "Milby's Maps Vol. 3": "milbys-vol-3",

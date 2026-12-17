@@ -349,7 +349,7 @@
     }
 
     function getManagedCompendiums() {
-      const set = new Set(["Shadow Vault"]);
+      const set = new Set(["Shadow Vault", "Czepeku"]);
       allMaps.forEach(m => {
         if (m.managed_by_vault !== false) {
           set.add(getCompendiumName(m));

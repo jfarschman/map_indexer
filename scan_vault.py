@@ -96,13 +96,16 @@ def main():
 
     for img_path in disk_files:
         filename = img_path.name
-        if stem_counts[img_path.stem] > 1:
+        is_new = filename not in managed_by_filename
+        existing_thumb = None if is_new else managed_by_filename[filename].get("thumb_filename")
+        if existing_thumb:
+            thumb_filename = existing_thumb
+        elif stem_counts[img_path.stem] > 1:
             thumb_filename = f"{SHADOW_VAULT_THUMB_PREFIX}{img_path.stem}_{img_path.suffix.lstrip('.').lower()}.jpg"
         else:
             thumb_filename = f"{SHADOW_VAULT_THUMB_PREFIX}{img_path.stem}.jpg"
         thumb_path = THUMB_DIR / thumb_filename
 
-        is_new = filename not in managed_by_filename
         needs_thumb = not thumb_path.exists()
 
         # Only open the full-res image if it's new or missing its thumbnail

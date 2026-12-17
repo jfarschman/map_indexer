@@ -9,11 +9,12 @@ import io
 import json
 import random
 import re
+import shlex
 import sys
 import time
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from google import genai
 from google.genai import types
@@ -33,6 +34,7 @@ MODEL_NAME = "gemini-3.8-flash"
 
 COMPENDIUM_SLUGS = {
     "Shadow Vault": "shadow-vault",
+    "Czepeku": "czepeku",
     "Milby's Maps Vol. 1": "milbys-vol-1",
     "Milby's Maps Vol. 2": "milbys-vol-2",
     "Milby's Maps Vol. 3": "milbys-vol-3",
@@ -53,6 +55,7 @@ Analyze the provided battlemap image. Identify physical objects, environment, ar
 Select ONLY from the allowed controlled-vocabulary values for eras, environments, and structures.
 Extract specific, concrete visual anchors into 'features' (short noun phrases).
 Write a concise 1-2 sentence GM overview of the map layout in 'summary'.
+Carefully inspect whether a visible tactical VTT grid (regular square or hex gridlines overlaid across the map) is drawn onto the image and set 'has_grid' accurately. Do NOT count natural architectural patterns such as stone floor tiles, floorboards, paving stones, or brickwork as a tactical grid—only an overlaid battlemap grid. When a 1:1 native-resolution center crop is also provided, inspect it closely for faint or thin gridlines.
 If creator 'lore' and a 'url' are provided in the prompt, incorporate relevant details accurately.
 """
 
@@ -107,6 +110,15 @@ def build_response_schema(taxonomy: dict):
         summary=(str, Field(description="A 1-2 sentence GM overview of the map layout")),
         features=(List[str], Field(description="Key visual anchors and physical objects (5-8 short items)")),
         shadow_shift_cues=(List[str], Field(description="2-3 short sensory cues a GM can use when transitioning into this map")),
+        has_grid=(
+            bool,
+            Field(
+                description=(
+                    "True if a visible tactical square or hex VTT grid is overlaid across the battlemap; "
+                    "False if the map is gridless (ignore natural floor tiles, cobblestones, or brickwork)"
+                )
+            ),
+        ),
         source_url=(Optional[str], Field(default=None, description="Creator URL, if provided")),
         lore=(Optional[str], Field(default=None, description="Creator narrative notes, if provided")),
     )
@@ -258,8 +270,8 @@ def make_thumb_filename(compendium: str, img_path: Path, existing_thumbs: set) -
     return f"{slug}__{img_path.stem}_{ext}.jpg"
 
 
-def prepare_image_assets(img_path: Path) -> Tuple[bytes, int, int]:
-    """Open once: return (api_jpeg_bytes, width, height) without modifying the source file."""
+def prepare_image_assets(img_path: Path) -> Tuple[bytes, Optional[bytes], int, int]:
+    """Open once: return (api_jpeg_bytes, center_crop_bytes_or_None, width, height) without modifying the source file."""
     with Image.open(img_path) as img:
         width, height = img.size
 
@@ -270,7 +282,23 @@ def prepare_image_assets(img_path: Path) -> Tuple[bytes, int, int]:
             api_img = api_img.convert("RGB")
         buf = io.BytesIO()
         api_img.save(buf, format="JPEG", quality=85)
-        return buf.getvalue(), width, height
+
+        # If the image was downscaled, include a 1:1 native-resolution center crop
+        # so thin or faint tactical gridlines remain crisp for has_grid detection.
+        crop_bytes: Optional[bytes] = None
+        if max(width, height) > 1280:
+            crop_w = min(768, width)
+            crop_h = min(768, height)
+            left = (width - crop_w) // 2
+            top = (height - crop_h) // 2
+            crop_img = img.crop((left, top, left + crop_w, top + crop_h))
+            if crop_img.mode in ("RGBA", "P"):
+                crop_img = crop_img.convert("RGB")
+            crop_buf = io.BytesIO()
+            crop_img.save(crop_buf, format="JPEG", quality=90)
+            crop_bytes = crop_buf.getvalue()
+
+        return buf.getvalue(), crop_bytes, width, height
 
 
 def build_thumbnail(img_path: Path, thumb_path: Path):
@@ -284,11 +312,64 @@ def build_thumbnail(img_path: Path, thumb_path: Path):
         thumb.save(thumb_path, format="JPEG", quality=80)
 
 
-def analyze_map(client: genai.Client, api_bytes: bytes, schema_model, matched_lore: Optional[dict]) -> dict:
+def load_flagged_gridded_paths(script_path: Path) -> Set[Path]:
+    """Read file paths already scheduled for removal in an existing gridded-maps bash script."""
+    flagged: Set[Path] = set()
+    if not script_path.exists():
+        return flagged
+    with open(script_path, "r", encoding="utf-8") as f:
+        for line in f:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            try:
+                tokens = shlex.split(stripped)
+            except ValueError:
+                continue
+            if len(tokens) >= 2 and tokens[0] == "rm":
+                target = tokens[-1]
+                if target != "--":
+                    flagged.add(Path(target).expanduser().resolve())
+    return flagged
+
+
+def append_gridded_rm_command(script_path: Path, img_path: Path):
+    """Append a shell-safe `rm -- <path>` entry to the gridded-maps cleanup bash script."""
+    is_new = not script_path.exists() or script_path.stat().st_size == 0
+    if script_path.parent != Path("."):
+        script_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(script_path, "a", encoding="utf-8") as f:
+        if is_new:
+            f.write("#!/usr/bin/env bash\n")
+            f.write("# Auto-generated by tag_maps.py (--skip-gridded)\n")
+            f.write(f"# Review before running: bash {shlex.quote(str(script_path))}\n")
+            f.write("set -euo pipefail\n\n")
+        f.write(f"rm -- {shlex.quote(str(img_path.resolve()))}\n")
+    if is_new:
+        script_path.chmod(0o755)
+
+
+def analyze_map(
+    client: genai.Client,
+    api_bytes: bytes,
+    schema_model,
+    matched_lore: Optional[dict],
+    crop_bytes: Optional[bytes] = None,
+) -> dict:
     user_prompt = "Analyze this battlemap and generate the structured metadata."
+    if crop_bytes is not None:
+        user_prompt += (
+            "\n\nTwo images are provided: (1) the full battlemap overview, and "
+            "(2) a 1:1 native-resolution center crop so you can accurately inspect for overlaid tactical gridlines (`has_grid`)."
+        )
     if matched_lore:
         print("    [+] Injecting matching lore into prompt.")
         user_prompt += f"\n\nCreator URL: {matched_lore.get('link', '')}\nCreator Lore: {matched_lore.get('lore', '')}"
+
+    contents = [types.Part.from_bytes(data=api_bytes, mime_type="image/jpeg")]
+    if crop_bytes is not None:
+        contents.append(types.Part.from_bytes(data=crop_bytes, mime_type="image/jpeg"))
+    contents.append(user_prompt)
 
     max_retries = 6
     base_wait = 4
@@ -297,10 +378,7 @@ def analyze_map(client: genai.Client, api_bytes: bytes, schema_model, matched_lo
         try:
             response = client.models.generate_content(
                 model=MODEL_NAME,
-                contents=[
-                    types.Part.from_bytes(data=api_bytes, mime_type="image/jpeg"),
-                    user_prompt,
-                ],
+                contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_PROMPT,
                     response_mime_type="application/json",
@@ -357,6 +435,16 @@ def main():
         "--retag-uncurated",
         action="store_true",
         help="Include existing indexed maps where curated=false and update their records in place",
+    )
+    parser.add_argument(
+        "--skip-gridded",
+        action="store_true",
+        help="Skip importing maps where AI detects overlaid gridlines (has_grid=true) and log `rm` commands to a bash script",
+    )
+    parser.add_argument(
+        "--gridded-script",
+        default=None,
+        help="Output path for the gridded-map removal bash script (implies --skip-gridded; default: remove_gridded_<compendium-slug>.sh)",
     )
     parser.add_argument("--dry-run", action="store_true", help="List maps to tag/re-tag without calling the API or writing files")
     parser.add_argument("--rename", action="store_true", help="Rename new image files based on AI title (blocked in --read-only mode; skipped for in-place re-tags)")
@@ -419,13 +507,27 @@ def main():
             all_image_files, prefer_res=prefer_res, prefer_furnishing=prefer_furnishing
         )
 
+    skip_gridded = args.skip_gridded or (args.gridded_script is not None)
+    gridded_script_path: Optional[Path] = None
+    already_flagged_gridded: Set[Path] = set()
+    if skip_gridded:
+        if args.gridded_script:
+            gridded_script_path = Path(args.gridded_script).expanduser()
+        else:
+            gridded_script_path = Path(f"remove_gridded_{compendium_slug(args.compendium)}.sh")
+        already_flagged_gridded = load_flagged_gridded_paths(gridded_script_path)
+
     # Each queued item is (img_path, existing_idx_or_None)
     queue: List[Tuple[Path, Optional[int]]] = []
     new_count = 0
     retag_count = 0
     skipped_indexed = 0
     skipped_curated = 0
+    skipped_gridded_prev = 0
     for p in candidate_files:
+        if skip_gridded and p.resolve() in already_flagged_gridded:
+            skipped_gridded_prev += 1
+            continue
         rel_p = f"{rel_prefix}/{p.name}"
         vkey = (rel_prefix, variant_base_key(p.name))
         existing_entry = records_by_rel_path.get(rel_p)
@@ -465,9 +567,15 @@ def main():
     print(f"Variant filter         : res={prefer_res}, furnishing={prefer_furnishing} (collapsed {collapsed_variants} siblings)")
     print(f"Lore DB                : {lore_file if lore_db else 'disabled'}")
     print(f"Retag uncurated        : {'enabled' if args.retag_uncurated else 'disabled'}")
+    if skip_gridded:
+        print(f"Skip gridded           : enabled -> {gridded_script_path}")
+    else:
+        print("Skip gridded           : disabled")
     print(f"Existing index entries : {len(results)}")
     skip_detail = f" ({skipped_curated} curated)" if args.retag_uncurated else ""
     print(f"Already indexed (skip) : {skipped_indexed}{skip_detail}")
+    if skip_gridded and skipped_gridded_prev:
+        print(f"Previously flagged grid: {skipped_gridded_prev} (already in {gridded_script_path})")
     print(f"New maps to tag        : {new_count}")
     if args.retag_uncurated:
         print(f"Uncurated to re-tag    : {retag_count}")
@@ -496,16 +604,27 @@ def main():
 
     added = 0
     retagged = 0
+    skipped_gridded_run = 0
     for img_path, existing_idx in queue:
         existing_rec = results[existing_idx] if existing_idx is not None else None
         mode_tag = "Re-tagging" if existing_rec is not None else "Processing"
         print(f"\n[*] {mode_tag}: {img_path.name}")
         try:
-            api_bytes, width, height = prepare_image_assets(img_path)
+            api_bytes, crop_bytes, width, height = prepare_image_assets(img_path)
             grid_size = extract_grid_size(img_path.name, width)
             matched_lore = find_lore_match(img_path.name, lore_db)
 
-            ai_data = analyze_map(client, api_bytes, schema_model, matched_lore)
+            ai_data = analyze_map(client, api_bytes, schema_model, matched_lore, crop_bytes=crop_bytes)
+            has_grid = bool(ai_data.get("has_grid", False))
+
+            if skip_gridded and has_grid:
+                assert gridded_script_path is not None
+                append_gridded_rm_command(gridded_script_path, img_path)
+                already_flagged_gridded.add(img_path.resolve())
+                skipped_gridded_run += 1
+                print(f"    [-] Gridded map detected (has_grid=True) — skipped import, logged to {gridded_script_path}")
+                time.sleep(0.5)
+                continue
 
             final_path = img_path
             if args.rename and not is_read_only and existing_rec is None:
@@ -539,6 +658,7 @@ def main():
                 "width": width,
                 "height": height,
                 "grid_size": grid_size,
+                "has_grid": has_grid,
                 "eras": ai_data.get("eras", []),
                 "environments": ai_data.get("environments", []),
                 "structures": ai_data.get("structures", []),
@@ -572,13 +692,19 @@ def main():
                 action_label = "Tagged"
 
             save_index_atomic(results)
-            print(f"    [+] {action_label}: {record['title']} | Eras: {record['eras']} | Envs: {record['environments']}")
+            print(f"    [+] {action_label}: {record['title']} | Grid: {has_grid} | Eras: {record['eras']} | Envs: {record['environments']}")
             time.sleep(0.5)
 
         except Exception as e:
             print(f"    [!] Error on {img_path.name}: {e}")
 
-    print(f"\nDone! Added {added} new maps, re-tagged {retagged} uncurated maps. Total in index: {len(results)}")
+    summary_parts = [f"Added {added} new maps", f"re-tagged {retagged} uncurated maps"]
+    if skip_gridded:
+        summary_parts.append(f"skipped {skipped_gridded_run} gridded maps")
+    print(f"\nDone! {', '.join(summary_parts)}. Total in index: {len(results)}")
+    if skip_gridded and gridded_script_path is not None and (skipped_gridded_run > 0 or skipped_gridded_prev > 0):
+        print(f"Gridded-map removal script ready: {gridded_script_path}")
+        print(f"Review it, then run: bash {shlex.quote(str(gridded_script_path))}")
 
 
 if __name__ == "__main__":
