@@ -27,6 +27,7 @@ INDEX_PATH = Path("amber_map_index.json")
 THUMB_DIR = Path("thumbnails")
 BACKUPS_DIR = Path("backups")
 FOUNDRY_DATA_DIR = Path("~/Library/Application Support/FoundryVTT/Data").expanduser()
+OWNED_MODULES = {"shadow-vault", "czepeku-vault"}
 
 COMPENDIUM_SLUGS = {
     "Shadow Vault": "shadow-vault",
@@ -82,9 +83,10 @@ def plan_migration(records: List[dict]) -> dict:
             changes.append("add compendium='Shadow Vault'")
 
         if "managed_by_vault" not in new_rec:
-            is_sv = new_rec["compendium"] == "Shadow Vault" and new_rec.get("relative_path", "").startswith("modules/shadow-vault/")
-            new_rec["managed_by_vault"] = is_sv
-            changes.append(f"add managed_by_vault={is_sv}")
+            rel_path = new_rec.get("relative_path", "")
+            is_owned = any(rel_path.startswith(f"modules/{mod}/") for mod in OWNED_MODULES)
+            new_rec["managed_by_vault"] = is_owned
+            changes.append(f"add managed_by_vault={is_owned}")
 
         # 2. Legacy singular 'era' -> 'eras'
         if "era" in new_rec:

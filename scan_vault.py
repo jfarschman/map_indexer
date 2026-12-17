@@ -10,8 +10,11 @@ Image.MAX_IMAGE_PIXELS = None
 VALID_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 INDEX_PATH = Path("amber_map_index.json")
 THUMB_DIR = Path("thumbnails")
-FOUNDRY_REL_PREFIX = "modules/shadow-vault/images"
-SHADOW_VAULT_THUMB_PREFIX = "shadow-vault__"
+FOUNDRY_DATA_DIR = Path("~/Library/Application Support/FoundryVTT/Data").expanduser().resolve()
+OWNED_MODULES = {
+    "shadow-vault": ("Shadow Vault", "shadow-vault__"),
+    "czepeku-vault": ("Czepeku", "czepeku__"),
+}
 
 
 def extract_grid_size(filename: str, width: int) -> int:
@@ -38,10 +41,14 @@ def load_index() -> list:
     return []
 
 
+def is_owned_rel_path(rel_path: str) -> bool:
+    return any(rel_path.startswith(f"modules/{mod}/") for mod in OWNED_MODULES)
+
+
 def ensure_schema(record: dict) -> dict:
     """Guarantee every record has the multi-compendium v2.1 fields."""
     record.setdefault("compendium", "Shadow Vault")
-    record.setdefault("managed_by_vault", record.get("relative_path", "").startswith("modules/shadow-vault/"))
+    record.setdefault("managed_by_vault", is_owned_rel_path(record.get("relative_path", "")))
     record.setdefault("curated", False)
     record.setdefault("eras", [])
     record.setdefault("environments", [])
@@ -55,7 +62,7 @@ def ensure_schema(record: dict) -> dict:
 
 def main():
     if len(sys.argv) < 2:
-        print("Usage: python3 scan_vault.py <path_to_shadow_vault_images_folder>")
+        print("Usage: python3 scan_vault.py <path_to_owned_vault_images_folder>")
         sys.exit(1)
 
     source_dir = Path(sys.argv[1]).expanduser().resolve()
@@ -64,20 +71,29 @@ def main():
         sys.exit(1)
 
     # Guardrail: scan_vault.py rotates portrait maps in place and must NEVER run on third-party modules
-    if "shadow-vault" not in source_dir.parts:
-        print(f"Error: scan_vault.py is restricted to shadow-vault directories (refusing to modify {source_dir}).")
+    matched_mod = next((mod for mod in OWNED_MODULES if mod in source_dir.parts), None)
+    if not matched_mod:
+        allowed = ", ".join(sorted(OWNED_MODULES))
+        print(f"Error: scan_vault.py is restricted to owned vault directories ({allowed}); refusing to modify {source_dir}.")
         sys.exit(1)
+
+    default_compendium, default_thumb_prefix = OWNED_MODULES[matched_mod]
+    try:
+        rel_prefix = source_dir.relative_to(FOUNDRY_DATA_DIR).as_posix()
+    except ValueError:
+        rel_prefix = f"modules/{matched_mod}/images"
 
     THUMB_DIR.mkdir(exist_ok=True)
 
     existing_records = [ensure_schema(r) for r in load_index()]
-    managed_by_filename = {}
-    external_records = []
+    scoped_by_filename = {}
+    other_records = []
+    prefix_slash = f"{rel_prefix}/"
     for r in existing_records:
-        if r.get("managed_by_vault", True):
-            managed_by_filename[r["filename"]] = r
+        if r.get("managed_by_vault", True) and r.get("relative_path", "").startswith(prefix_slash):
+            scoped_by_filename[r["filename"]] = r
         else:
-            external_records.append(r)
+            other_records.append(r)
 
     disk_files = sorted(
         p for p in source_dir.iterdir()
@@ -92,18 +108,18 @@ def main():
     thumbs_built = 0
     rotated = 0
 
-    print(f"Scanning {len(disk_files)} images in {source_dir}...")
+    print(f"Scanning {len(disk_files)} images in {source_dir} ({default_compendium})...")
 
     for img_path in disk_files:
         filename = img_path.name
-        is_new = filename not in managed_by_filename
-        existing_thumb = None if is_new else managed_by_filename[filename].get("thumb_filename")
+        is_new = filename not in scoped_by_filename
+        existing_thumb = None if is_new else scoped_by_filename[filename].get("thumb_filename")
         if existing_thumb:
             thumb_filename = existing_thumb
         elif stem_counts[img_path.stem] > 1:
-            thumb_filename = f"{SHADOW_VAULT_THUMB_PREFIX}{img_path.stem}_{img_path.suffix.lstrip('.').lower()}.jpg"
+            thumb_filename = f"{default_thumb_prefix}{img_path.stem}_{img_path.suffix.lstrip('.').lower()}.jpg"
         else:
-            thumb_filename = f"{SHADOW_VAULT_THUMB_PREFIX}{img_path.stem}.jpg"
+            thumb_filename = f"{default_thumb_prefix}{img_path.stem}.jpg"
         thumb_path = THUMB_DIR / thumb_filename
 
         needs_thumb = not thumb_path.exists()
@@ -131,11 +147,11 @@ def main():
                         thumbs_built += 1
 
                 if is_new:
-                    managed_by_filename[filename] = {
+                    scoped_by_filename[filename] = {
                         "filename": filename,
                         "thumb_filename": thumb_filename,
-                        "relative_path": f"{FOUNDRY_REL_PREFIX}/{filename}",
-                        "compendium": "Shadow Vault",
+                        "relative_path": f"{rel_prefix}/{filename}",
+                        "compendium": default_compendium,
                         "managed_by_vault": True,
                         "title": make_default_title(filename),
                         "width": width,
@@ -151,19 +167,19 @@ def main():
                     }
                     added += 1
                 else:
-                    managed_by_filename[filename]["thumb_filename"] = thumb_filename
-                    managed_by_filename[filename]["width"] = width
-                    managed_by_filename[filename]["height"] = height
+                    scoped_by_filename[filename]["thumb_filename"] = thumb_filename
+                    scoped_by_filename[filename]["width"] = width
+                    scoped_by_filename[filename]["height"] = height
 
             except Exception as e:
                 print(f"[!] Failed to process {filename}: {e}")
 
-    # Audit for orphaned managed JSON entries whose files are no longer on disk
-    orphans = [name for name in managed_by_filename if name not in disk_filenames]
+    # Audit for orphaned entries in this vault whose files are no longer on disk
+    orphans = [name for name in scoped_by_filename if name not in disk_filenames]
 
-    # Combine managed + untouched read-only records and save atomically
+    # Combine scoped vault + untouched other/read-only records and save atomically
     final_records = sorted(
-        list(managed_by_filename.values()) + external_records,
+        list(scoped_by_filename.values()) + other_records,
         key=lambda r: (r.get("compendium", ""), r.get("filename", "")),
     )
     tmp_path = INDEX_PATH.with_suffix(".json.tmp")
@@ -172,12 +188,12 @@ def main():
     tmp_path.replace(INDEX_PATH)
 
     print("\n--- Scan Complete ---")
-    print(f"Total maps in index : {len(final_records)} (managed: {len(managed_by_filename)}, read-only: {len(external_records)})")
+    print(f"Total maps in index : {len(final_records)} (this vault: {len(scoped_by_filename)}, other/read-only: {len(other_records)})")
     print(f"New maps added      : {added}")
     print(f"Thumbnails built    : {thumbs_built}")
     print(f"Portrait rotated    : {rotated}")
     if orphans:
-        print(f"[!] Orphaned managed entries (in JSON, missing on disk): {len(orphans)}")
+        print(f"[!] Orphaned entries in {rel_prefix} (in JSON, missing on disk): {len(orphans)}")
         for o in orphans[:10]:
             print(f"    - {o}")
         if len(orphans) > 10:

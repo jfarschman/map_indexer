@@ -35,7 +35,7 @@ This toolkit eliminates the cognitive load of manual map sorting. It uses the Ge
 - **`vault_builder.py`**: Copies and MD5-deduplicates raw battlemap images from one or more source folders (max depth 1) into a destination directory, skipping `unfurnished` and `140px` variants.
 - **`rotate_landscape.py`**: Rotates portrait-oriented maps in a staging folder 90° to fit a landscape TV screen (respecting EXIF orientation).
 - **`preprocess_maps.py`**: Applies a subtle `+15%` brightness and `+15%` contrast bump via Pillow (`ImageEnhance`) to brighten dark maps in a staging folder.
-- **`scan_vault.py`**: Scans `shadow-vault/images` to register any untagged files, generate missing `shadow-vault__` thumbnails, rotate portrait Shadow Vault maps, and report orphaned managed entries. Refuses to run outside `shadow-vault` and leaves read-only third-party records untouched.
+- **`scan_vault.py`**: Scans an owned vault folder (`shadow-vault` or `czepeku-vault`) to register any untagged files, generate missing compendium-prefixed thumbnails, rotate portrait maps, and report orphaned entries scoped to that vault. Refuses to run on third-party modules and leaves all other records untouched.
 - **`find_dupes.py`**: Scans a single image folder for exact MD5 and visually similar perceptual dHash duplicates.
 
 ### Foundry VTT Integration
@@ -112,10 +112,10 @@ export GEMINI_API_KEY="your-api-key"
    python3 tag_maps.py ~/Library/Application\ Support/FoundryVTT/Data/modules/shadow-vault/images --compendium "Shadow Vault" --retag-uncurated --dry-run
    python3 tag_maps.py ~/Library/Application\ Support/FoundryVTT/Data/modules/shadow-vault/images --compendium "Shadow Vault" --retag-uncurated
    ```
-5. Ingesting **Czepeku** maps while skipping gridded images (`has_grid: true`) and generating a bash cleanup script (`remove_gridded_czepeku.sh`):
+5. Ingesting **Czepeku** maps from your owned `czepeku-vault` module while skipping gridded images (`has_grid: true`) and generating a bash cleanup script (`remove_gridded_czepeku.sh`):
    ```bash
-   python3 tag_maps.py ~/Library/Application\ Support/FoundryVTT/Data/modules/shadow-vault/images --compendium "Czepeku" --skip-gridded --dry-run
-   python3 tag_maps.py ~/Library/Application\ Support/FoundryVTT/Data/modules/shadow-vault/images --compendium "Czepeku" --skip-gridded
+   python3 tag_maps.py ~/Library/Application\ Support/FoundryVTT/Data/modules/czepeku-vault/images --compendium "Czepeku" --skip-gridded --dry-run
+   python3 tag_maps.py ~/Library/Application\ Support/FoundryVTT/Data/modules/czepeku-vault/images --compendium "Czepeku" --skip-gridded
    # Review the generated cleanup script, then delete the gridded source files:
    cat remove_gridded_czepeku.sh
    bash remove_gridded_czepeku.sh

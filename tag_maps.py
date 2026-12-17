@@ -30,6 +30,7 @@ TAXONOMY_PATH = Path("taxonomy.json")
 THUMB_DIR = Path("thumbnails")
 FOUNDRY_DATA_DIR = Path("~/Library/Application Support/FoundryVTT/Data").expanduser().resolve()
 DEFAULT_FOUNDRY_REL_PREFIX = "modules/shadow-vault/images"
+OWNED_MODULES = {"shadow-vault", "czepeku-vault"}
 MODEL_NAME = "gemini-3.8-flash"
 
 COMPENDIUM_SLUGS = {
@@ -78,11 +79,11 @@ def derive_foundry_rel_prefix(target_dir: Path, explicit_prefix: Optional[str]) 
 
 
 def is_third_party_module_path(target_path: Path) -> bool:
-    """Return True if target_path resides inside a Foundry module other than shadow-vault."""
+    """Return True if target_path resides inside a Foundry module not in OWNED_MODULES."""
     try:
         rel = target_path.resolve().relative_to(FOUNDRY_DATA_DIR / "modules")
         parts = rel.parts
-        return bool(parts) and parts[0] != "shadow-vault"
+        return bool(parts) and parts[0] not in OWNED_MODULES
     except ValueError:
         return False
 
