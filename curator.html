@@ -274,6 +274,21 @@
         <span class="field-hint" id="compendiumHint"></span>
       </div>
 
+      <div class="field-row">
+        <div class="field-group" style="flex: 1.4;">
+          <label for="mapSetInput">Map Set (Grouping)</label>
+          <input type="text" id="mapSetInput" list="mapSetSuggestions" placeholder="Leave blank for standalone map">
+          <datalist id="mapSetSuggestions"></datalist>
+        </div>
+        <div class="field-group" style="flex: 1;">
+          <label for="variantLabelInput">Variant / Floor Label</label>
+          <input type="text" id="variantLabelInput" placeholder="e.g. 1F, Ground Floor, Night">
+        </div>
+      </div>
+      <span class="field-hint" style="margin-top: -10px;">
+        Maps in the same compendium with the same Map Set collapse into one card. Clear Map Set to split a false match.
+      </span>
+
       <div class="field-group">
         <label>Era (Authority Controlled)</label>
         <div class="pill-grid" id="eraPills"></div>
@@ -449,7 +464,7 @@
         if (mode === "uncurated" && m.curated) return false;
         if (mode === "curated" && !m.curated) return false;
         if (q) {
-          const hay = `${m.filename} ${m.title || ""} ${getCompendiumName(m)}`.toLowerCase();
+          const hay = `${m.filename} ${m.title || ""} ${getCompendiumName(m)} ${m.map_set || ""} ${m.variant_label || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -458,6 +473,22 @@
       currentIndex = 0;
       updateProgress();
       renderCurrent();
+    }
+
+    function populateMapSetSuggestions(compendiumName) {
+      const datalist = document.getElementById("mapSetSuggestions");
+      const sets = new Set();
+      allMaps.forEach(item => {
+        if (getCompendiumName(item) === compendiumName && item.map_set) {
+          sets.add(item.map_set.trim());
+        }
+      });
+      datalist.innerHTML = "";
+      Array.from(sets).sort((a, b) => a.localeCompare(b)).forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        datalist.appendChild(opt);
+      });
     }
 
     function renderCurrent() {
@@ -503,10 +534,13 @@
 
       document.getElementById("titleInput").value = m.title || "";
       document.getElementById("gridInput").value = m.grid_size || 100;
+      document.getElementById("mapSetInput").value = m.map_set || "";
+      document.getElementById("variantLabelInput").value = m.variant_label || "";
       document.getElementById("summaryInput").value = m.summary || "";
       document.getElementById("featuresInput").value = (m.features || []).join(", ");
 
       populateCompendiumEditor(m);
+      populateMapSetSuggestions(compName);
 
       setPills("eraPills", m.eras);
       setPills("envPills", m.environments);
@@ -550,6 +584,19 @@
         .split(",")
         .map(s => s.trim())
         .filter(Boolean);
+      const mapSetVal = document.getElementById("mapSetInput").value.trim();
+      const variantLabelVal = document.getElementById("variantLabelInput").value.trim();
+      if (mapSetVal) {
+        m.map_set = mapSetVal;
+        if (variantLabelVal) {
+          m.variant_label = variantLabelVal;
+        } else {
+          delete m.variant_label;
+        }
+      } else {
+        delete m.map_set;
+        delete m.variant_label;
+      }
       m.curated = true;
 
       if (m.managed_by_vault !== false) {

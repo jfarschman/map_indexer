@@ -21,6 +21,8 @@ from google.genai import types
 from PIL import Image
 from pydantic import Field, create_model
 
+from group_map_sets import apply_map_sets_to_records
+
 # Disable decompression bomb warning for large battlemaps
 Image.MAX_IMAGE_PIXELS = None
 
@@ -683,6 +685,10 @@ def main():
                 record["lore"] = existing_rec["lore"]
 
             if existing_idx is not None:
+                if existing_rec.get("map_set"):
+                    record["map_set"] = existing_rec["map_set"]
+                if existing_rec.get("variant_label"):
+                    record["variant_label"] = existing_rec["variant_label"]
                 results[existing_idx] = record
                 retagged += 1
                 action_label = "Re-tagged"
@@ -692,8 +698,10 @@ def main():
                 added += 1
                 action_label = "Tagged"
 
+            apply_map_sets_to_records(results, force=False, target_compendium=compendium)
             save_index_atomic(results)
-            print(f"    [+] {action_label}: {record['title']} | Grid: {has_grid} | Eras: {record['eras']} | Envs: {record['environments']}")
+            set_note = f" | Set: {record['map_set']} ({record.get('variant_label', '')})" if record.get("map_set") else ""
+            print(f"    [+] {action_label}: {record['title']} | Grid: {has_grid} | Eras: {record['eras']} | Envs: {record['environments']}{set_note}")
             time.sleep(0.5)
 
         except Exception as e:

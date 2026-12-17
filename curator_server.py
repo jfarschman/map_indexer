@@ -72,6 +72,19 @@ class CuratorHandler(SimpleHTTPRequestHandler):
                 if not (updated_record.get("compendium") or "").strip():
                     updated_record["compendium"] = existing.get("compendium", "Shadow Vault")
 
+            # Normalize optional logical map_set / variant_label metadata
+            map_set_val = (updated_record.get("map_set") or "").strip()
+            variant_label_val = (updated_record.get("variant_label") or "").strip()
+            if map_set_val:
+                updated_record["map_set"] = map_set_val
+                if variant_label_val:
+                    updated_record["variant_label"] = variant_label_val
+                else:
+                    updated_record.pop("variant_label", None)
+            else:
+                updated_record.pop("map_set", None)
+                updated_record.pop("variant_label", None)
+
             records[idx] = updated_record
 
             # Write safely via temp file

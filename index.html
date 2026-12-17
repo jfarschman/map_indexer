@@ -100,6 +100,12 @@
             border: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
+            cursor: pointer;
+            transition: border-color 0.14s ease, transform 0.14s ease;
+        }
+        .card:hover {
+            border-color: var(--amber-color);
+            transform: translateY(-2px);
         }
         .card-img-wrap {
             position: relative;
@@ -130,6 +136,28 @@
             background-color: rgba(61, 47, 26, 0.94);
             border-color: var(--badge-comp-ext-border);
             color: #f3d28f;
+        }
+        .variant-count-pill {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            padding: 0.24rem 0.65rem;
+            border-radius: 999px;
+            background-color: rgba(18, 18, 22, 0.92);
+            border: 1px solid var(--amber-color);
+            color: var(--amber-color);
+            backdrop-filter: blur(4px);
+        }
+        .variant-preview {
+            font-size: 0.78rem;
+            color: #b7c2cf;
+            line-height: 1.35;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .card-content {
             padding: 1.15rem;
@@ -192,6 +220,247 @@
         .features-box strong {
             color: var(--text-main);
         }
+
+        /* Detail Modal + Variant Switcher */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(8, 10, 14, 0.84);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            z-index: 1000;
+        }
+        .modal-backdrop.open {
+            display: flex;
+        }
+        .modal-dialog {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            width: min(1100px, 100%);
+            max-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            background: #17171c;
+        }
+        .modal-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+        .modal-title {
+            margin: 0;
+            font-size: 1.25rem;
+            color: var(--amber-color);
+        }
+        .modal-compendium-badge {
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 0.22rem 0.65rem;
+            border-radius: 999px;
+            background: var(--badge-comp-managed);
+            border: 1px solid var(--badge-comp-managed-border);
+            color: #9ed4e6;
+        }
+        .modal-compendium-badge.external {
+            background: var(--badge-comp-ext);
+            border-color: var(--badge-comp-ext-border);
+            color: #f3d28f;
+        }
+        .modal-close {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 6px;
+            width: 34px;
+            height: 34px;
+            font-size: 1.2rem;
+            line-height: 1;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .modal-close:hover {
+            border-color: var(--amber-color);
+            color: var(--amber-color);
+        }
+        .modal-body {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 1.25rem;
+            padding: 1.25rem;
+            overflow-y: auto;
+        }
+        @media (max-width: 840px) {
+            .modal-body {
+                grid-template-columns: 1fr;
+            }
+        }
+        .modal-preview-col {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            min-width: 0;
+        }
+        .modal-main-img {
+            width: 100%;
+            max-height: 52vh;
+            object-fit: contain;
+            background: #0b0b0d;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+        }
+        .modal-details-col {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            min-width: 0;
+        }
+        .modal-variant-heading {
+            margin: 0;
+            font-size: 1.05rem;
+            color: var(--text-main);
+        }
+        .modal-path-bar {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: #121216;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 0.5rem 0.65rem;
+        }
+        .modal-path-code {
+            flex: 1;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+            font-size: 0.78rem;
+            color: #c9d1d9;
+            word-break: break-all;
+        }
+        .copy-path-btn {
+            background: var(--amber-color);
+            color: #121214;
+            border: none;
+            border-radius: 4px;
+            padding: 0.4rem 0.7rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .copy-path-btn:hover {
+            filter: brightness(1.08);
+        }
+        .copy-path-btn.copied {
+            background: #a3be8c;
+        }
+        .modal-switcher {
+            border-top: 1px solid var(--border-color);
+            padding: 0.9rem 1.25rem 1.1rem;
+            background: #17171c;
+            display: flex;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+        .switcher-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .variant-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            max-height: 92px;
+            overflow-y: auto;
+        }
+        .variant-tab {
+            background: #121216;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 999px;
+            padding: 0.3rem 0.7rem;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: all 0.12s ease;
+        }
+        .variant-tab:hover {
+            border-color: var(--amber-color);
+        }
+        .variant-tab.active {
+            background: var(--amber-color);
+            border-color: var(--amber-color);
+            color: #121214;
+            font-weight: 700;
+        }
+        .variant-tab.matched:not(.active) {
+            border-color: #88c0d0;
+            color: #b8e1ec;
+        }
+        .variant-thumb-strip {
+            display: flex;
+            gap: 0.6rem;
+            overflow-x: auto;
+            padding-bottom: 0.25rem;
+        }
+        .variant-thumb-card {
+            flex: 0 0 116px;
+            background: #121216;
+            border: 2px solid var(--border-color);
+            border-radius: 6px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: border-color 0.12s ease;
+        }
+        .variant-thumb-card:hover {
+            border-color: #88c0d0;
+        }
+        .variant-thumb-card.active {
+            border-color: var(--amber-color);
+        }
+        .variant-thumb-card img {
+            width: 100%;
+            height: 66px;
+            object-fit: cover;
+            display: block;
+            background: #0b0b0d;
+        }
+        .variant-thumb-caption {
+            padding: 0.25rem 0.35rem;
+            font-size: 0.7rem;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: center;
+        }
+        .cues-box {
+            background: #151518;
+            padding: 0.65rem 0.75rem;
+            border-radius: 4px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            border-left: 3px solid #88c0d0;
+        }
+        .cues-box strong {
+            color: var(--text-main);
+        }
     </style>
 </head>
 <body>
@@ -224,9 +493,50 @@
 
     <div class="grid" id="mapGrid"></div>
 
+    <div class="modal-backdrop" id="mapModal" role="dialog" aria-modal="true" aria-labelledby="modalSetTitle">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <div class="modal-title-wrap">
+                    <h2 class="modal-title" id="modalSetTitle">Map Details</h2>
+                    <span class="modal-compendium-badge" id="modalCompendiumBadge"></span>
+                </div>
+                <button class="modal-close" id="modalCloseBtn" type="button" title="Close (Esc)">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-preview-col">
+                    <img id="modalMainImg" class="modal-main-img" src="" alt="Map preview">
+                    <div class="modal-path-bar">
+                        <span class="modal-path-code" id="modalRelPath"></span>
+                        <button class="copy-path-btn" id="copyPathBtn" type="button">Copy Foundry Path</button>
+                    </div>
+                </div>
+                <div class="modal-details-col">
+                    <h3 class="modal-variant-heading" id="modalVariantHeading"></h3>
+                    <div class="meta-dims" id="modalMetaDims"></div>
+                    <div class="badge-group" id="modalBadges"></div>
+                    <p class="summary" id="modalSummary"></p>
+                    <div class="features-box" id="modalFeatures" style="display: none;"></div>
+                    <div class="cues-box" id="modalCues" style="display: none;"></div>
+                    <div class="features-box" id="modalLore" style="display: none; border-left-color: #d08770;"></div>
+                </div>
+            </div>
+            <div class="modal-switcher" id="modalSwitcher" style="display: none;">
+                <div class="switcher-header">
+                    <span id="modalSwitcherCount"></span>
+                    <span>Use ← / → keys or click a floor/variant to switch</span>
+                </div>
+                <div class="variant-tabs" id="modalVariantTabs"></div>
+                <div class="variant-thumb-strip" id="modalThumbStrip"></div>
+            </div>
+        </div>
+    </div>
+
     <script>
         let vaultData = [];
         let taxonomy = { eras: [], environments: [], structures: [] };
+        let displayedGroups = [];
+        let activeModalGroup = null;
+        let activeModalVariantIdx = 0;
 
         function escapeHtml(str) {
             return String(str ?? '')
@@ -239,6 +549,71 @@
 
         function getCompendiumName(map) {
             return (map.compendium || 'Shadow Vault').trim();
+        }
+
+        function getVariantLabel(map) {
+            return (map.variant_label || map.title || map.filename || '').trim();
+        }
+
+        function naturalCompare(a, b) {
+            return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+        }
+
+        function scorePrimaryCover(map) {
+            const label = (map.variant_label || '').toLowerCase();
+            const fn = (map.filename || '').toLowerCase();
+            const combined = `${label} ${fn}`;
+            let score = 0;
+
+            if (label === 'original' || label.startsWith('original')) score += 50;
+            if (/\bday\b/.test(combined) && !/\b(night|dark)\b/.test(combined)) score += 30;
+            if (/\b(1f|ground floor|tavern level|main floor|level 0|level 1|01|part 1)\b/.test(label)) score += 25;
+            if (/\b(tavernlevel|1f)\b/.test(fn)) score += 10;
+            if (/\b(night|dark|ruined|bloody|shadowfell|haunted)\b/.test(label)) score -= 20;
+            if (/\b(roof|roofs|modular)\b/.test(label)) score -= 15;
+            if (/^no\b/.test(label) || /\bno\s+[a-z]+/.test(label)) score -= 15;
+
+            return score;
+        }
+
+        function choosePrimaryVariant(members) {
+            if (members.length <= 1) return members[0];
+            let best = members[0];
+            let bestScore = scorePrimaryCover(best);
+            for (let i = 1; i < members.length; i++) {
+                const s = scorePrimaryCover(members[i]);
+                if (s > bestScore) {
+                    best = members[i];
+                    bestScore = s;
+                }
+            }
+            return best;
+        }
+
+        function mapMatchesFilters(map, filters) {
+            if (filters.era !== 'all' && !(map.eras || []).includes(filters.era)) return false;
+            if (filters.env !== 'all' && !(map.environments || []).includes(filters.env)) return false;
+            if (filters.struct !== 'all' && !(map.structures || []).includes(filters.struct)) return false;
+
+            if (filters.query) {
+                const searchableText = [
+                    map.title,
+                    map.filename,
+                    map.map_set,
+                    map.variant_label,
+                    getCompendiumName(map),
+                    map.summary,
+                    map.lore,
+                    ...(map.eras || []),
+                    ...(map.environments || []),
+                    ...(map.structures || []),
+                    ...(map.features || []),
+                    ...(map.shadow_shift_cues || [])
+                ].join(' ').toLowerCase();
+
+                if (!searchableText.includes(filters.query)) return false;
+            }
+            return true;
         }
 
         async function loadVault() {
@@ -282,48 +657,71 @@
             (taxonomy.structures || []).forEach(struct => structSelect.add(new Option(struct, struct)));
         }
 
-        function renderGrid(maps) {
+        function renderGrid(groups) {
+            displayedGroups = groups;
             const grid = document.getElementById('mapGrid');
             const curatedTotal = vaultData.filter(m => m.curated).length;
+            const totalVisibleMaps = groups.reduce((acc, g) => acc + g.members.length, 0);
+            const cardLabel = groups.length === totalVisibleMaps
+                ? `Showing ${groups.length} maps`
+                : `Showing ${groups.length} cards (${totalVisibleMaps} maps)`;
             document.getElementById('resultCount').textContent =
-                `Showing ${maps.length} maps (${curatedTotal} / ${vaultData.length} curated)`;
+                `${cardLabel} · ${curatedTotal} / ${vaultData.length} curated`;
 
-            if (maps.length === 0) {
+            if (groups.length === 0) {
                 grid.innerHTML = '<p style="color: var(--text-muted);">No maps found matching your criteria.</p>';
                 return;
             }
 
-            const html = maps.map(map => {
-                const imgFile = map.thumb_filename || map.filename;
-                const compName = getCompendiumName(map);
-                const isExternal = map.managed_by_vault === false;
-                const eraBadges = (map.eras || []).map(t => `<span class="badge era">${escapeHtml(t)}</span>`).join('');
-                const envBadges = (map.environments || []).map(t => `<span class="badge env">${escapeHtml(t)}</span>`).join('');
-                const structBadges = (map.structures || []).map(t => `<span class="badge struct">${escapeHtml(t)}</span>`).join('');
+            const html = groups.map((group, groupIdx) => {
+                const primary = group.primary;
+                const isGrouped = group.members.length > 1;
+                const imgFile = primary.thumb_filename || primary.filename;
+                const compName = group.compendium;
+                const isExternal = primary.managed_by_vault === false;
+
+                const uniqueEras = Array.from(new Set(group.members.flatMap(m => m.eras || [])));
+                const uniqueEnvs = Array.from(new Set(group.members.flatMap(m => m.environments || [])));
+                const uniqueStructs = Array.from(new Set(group.members.flatMap(m => m.structures || [])));
+
+                const eraBadges = uniqueEras.map(t => `<span class="badge era">${escapeHtml(t)}</span>`).join('');
+                const envBadges = uniqueEnvs.map(t => `<span class="badge env">${escapeHtml(t)}</span>`).join('');
+                const structBadges = uniqueStructs.map(t => `<span class="badge struct">${escapeHtml(t)}</span>`).join('');
                 const allBadges = eraBadges + envBadges + structBadges;
 
-                const featuresHtml = (map.features && map.features.length > 0)
-                    ? `<div class="features-box"><strong>Features:</strong> ${escapeHtml(map.features.join(', '))}</div>`
+                const featuresHtml = (primary.features && primary.features.length > 0)
+                    ? `<div class="features-box"><strong>Features:</strong> ${escapeHtml(primary.features.join(', '))}</div>`
                     : '';
 
-                const loreLinkHtml = map.source_url
-                    ? `<a class="lore-link" href="${escapeHtml(map.source_url)}" target="_blank" rel="noopener noreferrer">Lore ↗</a>`
+                const loreLinkHtml = primary.source_url
+                    ? `<a class="lore-link" href="${escapeHtml(primary.source_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Lore ↗</a>`
+                    : '';
+
+                const countBadgeHtml = isGrouped
+                    ? `<span class="variant-count-pill">${group.members.length} variants</span>`
+                    : '';
+
+                const displayTitle = isGrouped ? group.setName : (primary.title || primary.filename);
+                const variantPreviewHtml = isGrouped
+                    ? `<div class="variant-preview" title="${escapeHtml(group.members.map(getVariantLabel).join(' · '))}">${escapeHtml(group.members.map(getVariantLabel).join(' · '))}</div>`
                     : '';
 
                 return `
-                    <div class="card">
+                    <div class="card" data-group-idx="${groupIdx}" tabindex="0" role="button">
                         <div class="card-img-wrap">
-                            <img src="thumbnails/${encodeURIComponent(imgFile)}" alt="${escapeHtml(map.title || map.filename)}" class="card-img" loading="lazy">
+                            <img src="thumbnails/${encodeURIComponent(imgFile)}" alt="${escapeHtml(displayTitle)}" class="card-img" loading="lazy">
                             <span class="compendium-pill${isExternal ? ' external' : ''}">${escapeHtml(compName)}</span>
+                            ${countBadgeHtml}
                         </div>
                         <div class="card-content">
-                            <h2 class="card-title">${escapeHtml(map.title || map.filename)}</h2>
+                            <h2 class="card-title">${escapeHtml(displayTitle)}</h2>
                             <div class="meta-dims">
-                                <span>${map.width || '?'}x${map.height || '?'} px &middot; Grid: ${map.grid_size || 100}px</span>
+                                <span>${primary.width || '?'}x${primary.height || '?'} px &middot; Grid: ${primary.grid_size || 100}px</span>
                                 ${loreLinkHtml}
                             </div>
+                            ${variantPreviewHtml}
                             ${allBadges ? `<div class="badge-group">${allBadges}</div>` : ''}
-                            <p class="summary">${escapeHtml(map.summary || 'No summary yet.')}</p>
+                            <p class="summary">${escapeHtml(primary.summary || 'No summary yet.')}</p>
                             ${featuresHtml}
                         </div>
                     </div>
@@ -334,42 +732,242 @@
         }
 
         function filterMaps() {
-            const query = document.getElementById('searchInput').value.trim().toLowerCase();
-            const compendium = document.getElementById('compendiumFilter').value;
-            const era = document.getElementById('eraFilter').value;
-            const env = document.getElementById('environmentFilter').value;
-            const struct = document.getElementById('structureFilter').value;
-            const curatedOnly = document.getElementById('curatedOnly').checked;
+            const filters = {
+                query: document.getElementById('searchInput').value.trim().toLowerCase(),
+                compendium: document.getElementById('compendiumFilter').value,
+                era: document.getElementById('eraFilter').value,
+                env: document.getElementById('environmentFilter').value,
+                struct: document.getElementById('structureFilter').value,
+                curatedOnly: document.getElementById('curatedOnly').checked,
+            };
 
-            const filtered = vaultData.filter(map => {
-                if (curatedOnly && !map.curated) return false;
-                if (compendium !== 'all' && getCompendiumName(map) !== compendium) return false;
-                if (era !== 'all' && !(map.eras || []).includes(era)) return false;
-                if (env !== 'all' && !(map.environments || []).includes(env)) return false;
-                if (struct !== 'all' && !(map.structures || []).includes(struct)) return false;
+            const hasActiveMemberFilter = Boolean(
+                filters.query || filters.era !== 'all' || filters.env !== 'all' || filters.struct !== 'all'
+            );
 
-                if (query) {
-                    const searchableText = [
-                        map.title,
-                        map.filename,
-                        getCompendiumName(map),
-                        map.summary,
-                        map.lore,
-                        ...(map.eras || []),
-                        ...(map.environments || []),
-                        ...(map.structures || []),
-                        ...(map.features || []),
-                        ...(map.shadow_shift_cues || [])
-                    ].join(' ').toLowerCase();
+            // 1. Collect eligible maps (compendium + curatedOnly) into logical sets
+            const groupMap = new Map();
+            const orderedGroups = [];
 
-                    if (!searchableText.includes(query)) return false;
+            vaultData.forEach((map, idx) => {
+                if (filters.curatedOnly && !map.curated) return;
+                const comp = getCompendiumName(map);
+                if (filters.compendium !== 'all' && comp !== filters.compendium) return;
+
+                const setName = (map.map_set || '').trim();
+                const key = setName ? `${comp}::${setName.toLowerCase()}` : `__single__::${idx}`;
+                let bucket = groupMap.get(key);
+                if (!bucket) {
+                    bucket = {
+                        compendium: comp,
+                        setName: setName || null,
+                        members: [],
+                        matchedSet: new Set(),
+                    };
+                    groupMap.set(key, bucket);
+                    orderedGroups.push(bucket);
                 }
-
-                return true;
+                bucket.members.push(map);
             });
 
-            renderGrid(filtered);
+            // 2. Keep groups where ANY member matches active search/taxonomy filters
+            const visibleGroups = [];
+            orderedGroups.forEach(group => {
+                group.members.sort((a, b) => naturalCompare(getVariantLabel(a), getVariantLabel(b)));
+                const matched = group.members.filter(m => mapMatchesFilters(m, filters));
+                if (matched.length === 0) return;
+
+                group.matchedSet = new Set(matched);
+                group.primary = choosePrimaryVariant(group.members);
+                // If user searched/filtered for a specific variant, open the modal on a matching variant first
+                group.initialVariant = (hasActiveMemberFilter && !group.matchedSet.has(group.primary))
+                    ? choosePrimaryVariant(matched)
+                    : group.primary;
+                visibleGroups.push(group);
+            });
+
+            renderGrid(visibleGroups);
         }
+
+        function openModal(groupIdx) {
+            const group = displayedGroups[groupIdx];
+            if (!group) return;
+            activeModalGroup = group;
+            const startIdx = Math.max(0, group.members.indexOf(group.initialVariant || group.primary));
+            activeModalVariantIdx = startIdx;
+
+            const modal = document.getElementById('mapModal');
+            const titleEl = document.getElementById('modalSetTitle');
+            const compBadge = document.getElementById('modalCompendiumBadge');
+            const isExternal = group.primary.managed_by_vault === false;
+
+            titleEl.textContent = group.members.length > 1
+                ? group.setName
+                : (group.primary.title || group.primary.filename);
+            compBadge.textContent = group.compendium;
+            compBadge.className = isExternal ? 'modal-compendium-badge external' : 'modal-compendium-badge';
+
+            renderModalVariant();
+            modal.classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('mapModal');
+            modal.classList.remove('open');
+            document.body.style.overflow = '';
+            activeModalGroup = null;
+        }
+
+        function renderModalVariant() {
+            if (!activeModalGroup) return;
+            const members = activeModalGroup.members;
+            const m = members[activeModalVariantIdx] || members[0];
+            const imgFile = m.thumb_filename || m.filename;
+
+            document.getElementById('modalMainImg').src = `thumbnails/${encodeURIComponent(imgFile)}`;
+            document.getElementById('modalMainImg').alt = m.title || m.filename;
+
+            const relPath = m.relative_path || `modules/shadow-vault/images/${m.filename}`;
+            document.getElementById('modalRelPath').textContent = relPath;
+
+            const copyBtn = document.getElementById('copyPathBtn');
+            copyBtn.textContent = 'Copy Foundry Path';
+            copyBtn.classList.remove('copied');
+
+            const vLabel = m.variant_label ? `[${m.variant_label}] ` : '';
+            document.getElementById('modalVariantHeading').textContent = `${vLabel}${m.title || m.filename}`;
+
+            const loreLinkHtml = m.source_url
+                ? `<a class="lore-link" href="${escapeHtml(m.source_url)}" target="_blank" rel="noopener noreferrer">Creator Page ↗</a>`
+                : '';
+            document.getElementById('modalMetaDims').innerHTML = `
+                <span>${m.width || '?'}x${m.height || '?'} px &middot; Grid: ${m.grid_size || 100}px &middot; ${escapeHtml(m.filename)}</span>
+                ${loreLinkHtml}
+            `;
+
+            const eraBadges = (m.eras || []).map(t => `<span class="badge era">${escapeHtml(t)}</span>`).join('');
+            const envBadges = (m.environments || []).map(t => `<span class="badge env">${escapeHtml(t)}</span>`).join('');
+            const structBadges = (m.structures || []).map(t => `<span class="badge struct">${escapeHtml(t)}</span>`).join('');
+            document.getElementById('modalBadges').innerHTML = eraBadges + envBadges + structBadges;
+
+            document.getElementById('modalSummary').textContent = m.summary || 'No summary yet.';
+
+            const featBox = document.getElementById('modalFeatures');
+            if (m.features && m.features.length > 0) {
+                featBox.innerHTML = `<strong>Features:</strong> ${escapeHtml(m.features.join(', '))}`;
+                featBox.style.display = 'block';
+            } else {
+                featBox.style.display = 'none';
+            }
+
+            const cuesBox = document.getElementById('modalCues');
+            if (m.shadow_shift_cues && m.shadow_shift_cues.length > 0) {
+                cuesBox.innerHTML = `<strong>Shadow Shift Cues:</strong> ${escapeHtml(m.shadow_shift_cues.join(' · '))}`;
+                cuesBox.style.display = 'block';
+            } else {
+                cuesBox.style.display = 'none';
+            }
+
+            const loreBox = document.getElementById('modalLore');
+            if (m.lore) {
+                loreBox.innerHTML = `<strong>Creator Lore:</strong> ${escapeHtml(m.lore)}`;
+                loreBox.style.display = 'block';
+            } else {
+                loreBox.style.display = 'none';
+            }
+
+            const switcher = document.getElementById('modalSwitcher');
+            if (members.length > 1) {
+                switcher.style.display = 'flex';
+                document.getElementById('modalSwitcherCount').textContent =
+                    `Variant ${activeModalVariantIdx + 1} of ${members.length} in "${activeModalGroup.setName}"`;
+
+                const tabsEl = document.getElementById('modalVariantTabs');
+                tabsEl.innerHTML = members.map((item, i) => {
+                    const isActive = i === activeModalVariantIdx;
+                    const isMatched = activeModalGroup.matchedSet.has(item);
+                    const cls = `variant-tab${isActive ? ' active' : ''}${isMatched ? ' matched' : ''}`;
+                    return `<button type="button" class="${cls}" data-variant-idx="${i}">${escapeHtml(getVariantLabel(item))}</button>`;
+                }).join('');
+
+                const stripEl = document.getElementById('modalThumbStrip');
+                stripEl.innerHTML = members.map((item, i) => {
+                    const isActive = i === activeModalVariantIdx;
+                    const thumb = item.thumb_filename || item.filename;
+                    return `
+                        <div class="variant-thumb-card${isActive ? ' active' : ''}" data-variant-idx="${i}" title="${escapeHtml(getVariantLabel(item))}">
+                            <img src="thumbnails/${encodeURIComponent(thumb)}" alt="${escapeHtml(getVariantLabel(item))}" loading="lazy">
+                            <div class="variant-thumb-caption">${escapeHtml(getVariantLabel(item))}</div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                switcher.style.display = 'none';
+            }
+        }
+
+        async function copyActiveRelativePath() {
+            const pathText = document.getElementById('modalRelPath').textContent;
+            const btn = document.getElementById('copyPathBtn');
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(pathText);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = pathText;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy Foundry Path';
+                    btn.classList.remove('copied');
+                }, 1500);
+            } catch (err) {
+                btn.textContent = 'Copy failed';
+            }
+        }
+
+        document.getElementById('mapGrid').addEventListener('click', e => {
+            const card = e.target.closest('.card[data-group-idx]');
+            if (card) openModal(parseInt(card.dataset.groupIdx, 10));
+        });
+        document.getElementById('mapGrid').addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                const card = e.target.closest('.card[data-group-idx]');
+                if (card) {
+                    e.preventDefault();
+                    openModal(parseInt(card.dataset.groupIdx, 10));
+                }
+            }
+        });
+        document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+        document.getElementById('mapModal').addEventListener('click', e => {
+            if (e.target.id === 'mapModal') closeModal();
+        });
+        document.getElementById('copyPathBtn').addEventListener('click', copyActiveRelativePath);
+        document.getElementById('modalSwitcher').addEventListener('click', e => {
+            const target = e.target.closest('[data-variant-idx]');
+            if (!target || !activeModalGroup) return;
+            activeModalVariantIdx = parseInt(target.dataset.variantIdx, 10);
+            renderModalVariant();
+        });
+        document.addEventListener('keydown', e => {
+            if (!activeModalGroup) return;
+            if (e.key === 'Escape') {
+                closeModal();
+            } else if (e.key === 'ArrowRight' && activeModalGroup.members.length > 1) {
+                activeModalVariantIdx = (activeModalVariantIdx + 1) % activeModalGroup.members.length;
+                renderModalVariant();
+            } else if (e.key === 'ArrowLeft' && activeModalGroup.members.length > 1) {
+                activeModalVariantIdx = (activeModalVariantIdx - 1 + activeModalGroup.members.length) % activeModalGroup.members.length;
+                renderModalVariant();
+            }
+        });
 
         document.getElementById('searchInput').addEventListener('input', filterMaps);
         document.getElementById('compendiumFilter').addEventListener('change', filterMaps);
