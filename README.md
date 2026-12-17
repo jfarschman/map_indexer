@@ -3,11 +3,10 @@
 A local Python + web toolkit to batch-process, AI-tag, curate, and search TTRPG battlemaps across a multi-compendium Master Index for Foundry VTT.
 
 ## The Why
-I am working on a Daggerheart campaign frame where the players will (like the characters in Zelazny's *Chronicles of Amber*) have the power to walk through Shadow, manipulating their environment to travel across the multiverse. This mechanic requires the Gamemaster to rapidly produce highly specific battlemaps on the fly without breaking the narrative pacing.
+In a word, I have more maps than I can track and remember. These are actually, in FoundryVTT as loaded modules including one that I created for myself called shadow-vault for a Daggerheart campaign frame where the players will (like the characters in Zelazny's *Chronicles of Amber*) have the power to walk through Shadow, manipulating their environment to travel across the multiverse. This mechanic requires the Gamemaster to rapidly produce highly specific battlemaps on the fly without breaking the narrative pacing.
 
-Did I mention my second hobby is collecting battlemaps... but never knowing what I have?
-
-This toolkit eliminates the cognitive load of manual map sorting. It uses the Gemini Vision API (`gemini-3.8-flash`) to analyze map images against a controlled vocabulary (`taxonomy.json`) and extract searchable visual features (e.g., `"neon"`, `"tracks"`, `"cobblestone"`) and sensory transition cues. The resulting Master Index (`amber_map_index.json`) lets a GM running a digital table (like a landscape TV) pull up the right map in seconds—whether it lives in your custom `Shadow Vault` compendium or inside a read-only third-party Foundry module (such as Milby's Maps Vol. 1–3).
+## The How
+This toolkit eliminates the cognitive load of manual map sorting. It uses the Gemini Vision API (`gemini-3.8-flash`) to analyze map images against a controlled vocabulary (`taxonomy.json`) and extract searchable visual features (e.g., `"neon"`, `"tracks"`, `"cobblestone"`) and sensory transition cues. The resulting Master Index (`amber_map_index.json`) lets a GM running a digital table (like a landscape TV) pull up the right map in seconds—whether it lives in your custom `Shadow Vault` compendium or inside a read-only third-party Foundry module (such as Milby's Maps Vol. 1–3). Milby is a great mapmaker and I'll probably stick with him in Patreon forever.
 
 ---
 
@@ -94,7 +93,7 @@ export GEMINI_API_KEY="your-api-key"
 ```
 
 ### 2. Adding New Maps to Your Own `Shadow Vault`
-1. Place raw map images in `./staging/` (optional pre-processing):
+1. Place raw map images in `./staging/` (optional pre-processing and not necessary):
    ```bash
    python3 rotate_landscape.py ./staging
    python3 preprocess_maps.py ./staging
@@ -131,7 +130,7 @@ python3 tag_maps.py ~/Library/Application\ Support/FoundryVTT/Data/modules/milby
 Remove `--dry-run` once the list looks right.
 
 ### 4. Curate & Search Locally
-Start the local web server from the repository root:
+Start the local web server from the repository root. This allows you to second guess the AI that categorized your maps:
 ```bash
 python3 curator_server.py
 ```
@@ -140,6 +139,7 @@ Then open:
 - **Master Index:** `http://127.0.0.1:8080/index.html` (search and filter across all compendiums during a session)
 
 ### 5. Sync `Shadow Vault` Compendium in Foundry VTT
+I accomplished this with rsync commands:
 1. Ensure `module.json` is installed in `~/Library/Application Support/FoundryVTT/Data/modules/shadow-vault/` and enable **The Shadow Vault** module in Foundry.
 2. Copy the latest `amber_map_index.json` into `~/Library/Application Support/FoundryVTT/Data/modules/shadow-vault/amber_map_index.json`.
 3. Unlock the **Shadow Maps** (`shadow-vault.maps`) compendium in Foundry VTT.
